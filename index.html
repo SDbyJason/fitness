@@ -1004,6 +1004,8 @@ function openQuickAdd(){
    verknüpftes Evidence Pro. Ohne Login bleibt der Header einfach weg. */
 async function fitAuthHeaders(){
   const h={'Content-Type':'application/json'};
+  // beim App-Start kurz auf die Anmeldung warten, statt sofort „not_signed_in“ zu melden
+  for(let i=0;i<40&&!window._authReady&&APP_CONFIG.firebase?.apiKey;i++)await new Promise(r=>setTimeout(r,100));
   try{ const u=window.firebase&&firebase.auth().currentUser; if(u) h.Authorization='Bearer '+await u.getIdToken(); }catch(e){}
   return h;
 }
@@ -1035,6 +1037,7 @@ async function _aiCall(task,payload={},msg='KI denkt nach…'){
       body:JSON.stringify({task,...payload})});
     const d=await r.json();
     // KI ist Teil des Abos (oder über Evidence Pro) — statt Fehler das Abo-Fenster.
+    if(r.status===401){showGate(true);const e=new Error('not_signed_in');e.quiet=true;toast('Bitte kurz neu einloggen – deine Daten bleiben erhalten','err');throw e;}
     if(r.status===402){ if(window.FitAccess) FitAccess.paywall(); const e=new Error('subscription_required'); e.quiet=true; throw e; }
     if(!d.ok) throw new Error(d.error||'KI-Fehler');
     return d.result;
@@ -2473,8 +2476,9 @@ async function initFirebase(){
     await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');
     await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js');
     if(!firebase.apps.length)firebase.initializeApp(APP_CONFIG.firebase);
+    try{await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);}catch(e){}
     firebase.auth().onAuthStateChanged(async u=>{
-      fbUser=u;
+      fbUser=u;window._authReady=true;
       if(u){
         localStorage.setItem('apexfit_uid',u.uid);
         // anderes Konto auf diesem Gerät? Lokale Daten gehören dem alten Account → frisch starten, Cloud lädt gleich
