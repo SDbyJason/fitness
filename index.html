@@ -1622,7 +1622,7 @@ setInterval(()=>{
     if(s.zeitpunkt==='uhrzeit'&&s.uhrzeit===hm&&!s.genommen[d]&&s._lastNotify!==d&&suppPhase(s).on){s._lastNotify=d;notifySupp(s);}
   });
   // Tagesplan um 00:01
-  if(hm>='00:01'&&S.prefs.autoPlan&&S.workerUrl&&!S.dailyPlans[d]&&!window._planTried){window._planTried=true;genDailyPlan().catch(()=>{});}
+  if(hm>='00:01'&&window._cloudLoaded&&typeof maybeAutoPlan==='function')maybeAutoPlan();
 },30000);
 
 /* ═══════════ TRAINING ═══════════ */
@@ -2053,7 +2053,12 @@ $('#importFile').onchange=e=>{
 /* ═══════════ INIT ═══════════ */
 renderDash();renderNutrition();renderRecipes();renderTips();renderSupps();renderTraining();renderSkills();renderSettings();
 // Auto-Tagesplan beim Öffnen (nach 00:01 = neuer Tag ohne Plan)
-if(S.prefs.autoPlan&&S.workerUrl&&!S.dailyPlans[todayStr()]){window._planTried=true;genDailyPlan().catch(()=>{});}
+// Tagesplan automatisch: erst nach Login + Cloud-Abgleich (sonst wird er vor dem Laden neu erzeugt) und höchstens 1× pro Tag und Gerät
+function maybeAutoPlan(){const t=todayStr();
+  if(!S.prefs.autoPlan||!S.workerUrl||S.dailyPlans[t]||window._planTried)return;
+  if(localStorage.getItem('apexfit_planTried')===t)return;
+  window._planTried=true;localStorage.setItem('apexfit_planTried',t);genDailyPlan().catch(()=>{});}
+setTimeout(function waitPlan(n){n=n||0;if((window._authReady&&window._cloudLoaded)||n>30)return maybeAutoPlan();setTimeout(()=>waitPlan(n+1),500);},2000);
 </script>
 
 <script>
@@ -2616,6 +2621,7 @@ function startCloudSync(){
   const ref=firebase.firestore().collection('apexfit').doc(fbUser.uid);
   _cloudUnsub=ref.onSnapshot(snap=>{
     if(!snap.exists){cloudPush().catch(()=>{});return;}
+    window._cloudLoaded=true;
     if(snap.metadata.hasPendingWrites)return; // eigener Schreibvorgang – ignorieren
     const d=snap.data();
     if(d.health&&typeof hcFromCloud==='function')hcFromCloud(d.health); // vom Hintergrund-Abgleich der Android-App
