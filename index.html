@@ -3352,6 +3352,8 @@ async function installPWA(){
 const _showTab2=showTab;showTab=function(id){_showTab2(id);setTimeout(()=>window.__refit3d?.(),80);};
 
 /* ─── INIT ─── */
+// Wer schon eingeloggt war, sieht beim Start NICHT das Login-Fenster, während Firebase noch lädt – nur bei echter Abmeldung
+if(localStorage.getItem('apexfit_uid'))showGate(false);
 initFirebase();
 renderWeekPlan();renderCharts();renderWater();updatePushStatus();updateFitbitStatus();updateHcStatus();
 </script>
