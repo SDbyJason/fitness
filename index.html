@@ -711,6 +711,7 @@ details.ck-fold[open]>summary{margin-bottom:14px}
       <button class="btn ghost" style="flex:1;justify-content:center" onclick="gateAuth('createUserWithEmailAndPassword')">Registrieren</button>
     </div>
     <p class="sub" id="gateStatus" style="margin-top:12px;text-align:center"></p>
+    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v50</p>
     <!-- § 312k BGB: Kündigen ohne Login, von hier immer erreichbar -->
     <p class="sub" style="margin-top:6px;text-align:center"><a href="#kuendigen" onclick="FitAccess.cancelPage();return false" style="color:inherit;text-decoration:underline">Verträge hier kündigen</a></p>
   </div>
@@ -3354,6 +3355,8 @@ const _showTab2=showTab;showTab=function(id){_showTab2(id);setTimeout(()=>window
 /* ─── INIT ─── */
 // Wer schon eingeloggt war, sieht beim Start NICHT das Login-Fenster, während Firebase noch lädt – nur bei echter Abmeldung
 if(localStorage.getItem('apexfit_uid'))showGate(false);
+setInterval(()=>{const el=$('#gateBuild');if(!el)return;const g=$('#authGate');if(!g||g.style.display==='none')return;
+  el.textContent='Build v50 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
 initFirebase();
 renderWeekPlan();renderCharts();renderWater();updatePushStatus();updateFitbitStatus();updateHcStatus();
 </script>
