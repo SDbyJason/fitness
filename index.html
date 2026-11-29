@@ -1041,7 +1041,7 @@ async function _aiCall(task,payload={},msg='KI denkt nach…'){
     const d=await r.json();
     // KI ist Teil des Abos (oder über Evidence Pro) — statt Fehler das Abo-Fenster.
     if(r.status===401){const e=new Error('not_signed_in');e.quiet=true;
-      if(!(window.firebase&&firebase.auth().currentUser)){showGate(true);toast('Bitte kurz neu einloggen – deine Daten bleiben erhalten','err');}
+      if(!(window.firebase&&firebase.auth().currentUser)){showGate(true,'KI-Anfrage 401 ohne Nutzer');toast('Bitte kurz neu einloggen – deine Daten bleiben erhalten','err');}
       else toast('KI gerade nicht erreichbar – bitte gleich nochmal versuchen','err');throw e;}
     if(r.status===402){ if(window.FitAccess) FitAccess.paywall(); const e=new Error('subscription_required'); e.quiet=true; throw e; }
     if(!d.ok) throw new Error(d.error||'KI-Fehler');
@@ -2425,7 +2425,10 @@ const _renderDash=renderDash;renderDash=function(){_renderDash();renderCharts();
 
 /* ─── CLOUD-SYNC (Firebase: Registrierung / Login / Firestore) ─── */
 let fbUser=null,cloudTimer=null;
-function showGate(on){const g=$('#authGate');if(g)g.style.display=on?'flex':'none';}
+function showGate(on,why){const g=$('#authGate');if(g)g.style.display=on?'flex':'none';
+  if(on){const w=why||'unbekannt';try{const l=JSON.parse(localStorage.getItem('apexfit_gatelog')||'[]');l.push(new Date().toLocaleString('de-DE')+' · '+w);localStorage.setItem('apexfit_gatelog',JSON.stringify(l.slice(-8)));}catch(e){}
+    let d=$('#gateWhy');if(!d&&g){d=document.createElement('p');d.id='gateWhy';d.style.cssText='font-size:11px;color:var(--mut);text-align:center;margin-top:10px';(g.firstElementChild||g).appendChild(d);}
+    if(d)d.textContent='Diagnose: '+w+(window.EvidenceHealth?' · App':' · Browser');}}
 function gateAuthError(code,msg){
   const M={
     'auth/network-request-failed':'🌐 Firebase ist nicht erreichbar. Prüfe deine Internetverbindung. Nutzt du einen Ad-/Tracking-Blocker (uBlock, Brave-Shields, Pi-hole)? Der blockt evtl. <b>identitytoolkit.googleapis.com</b> – nimm diese Seite dort aus.',
@@ -2487,6 +2490,8 @@ async function initFirebase(){
     await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js');
     if(!firebase.apps.length)firebase.initializeApp(APP_CONFIG.firebase);
     try{await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);}catch(e){}
+    try{const ce=console.error.bind(console),cw=console.warn.bind(console),grab=(f)=>(...x)=>{try{const t=x.map(String).join(' ');const m=t.match(/auth\/[a-z-]+/);if(m)window._authErr=m[0];}catch(e){}f(...x);};console.error=grab(ce);console.warn=grab(cw);
+      window.addEventListener('unhandledrejection',e=>{const c=e.reason&&e.reason.code;if(c&&String(c).startsWith('auth/'))window._authErr=c;});}catch(e){}
     firebase.auth().onAuthStateChanged(async u=>{
       fbUser=u;window._authReady=true;
       if(u){
@@ -2498,7 +2503,7 @@ async function initFirebase(){
         startCloudSync();
         try{hcHandAuth();}catch(e){}
       }else{
-        showGate(true);
+        showGate(true,'Firebase meldet: nicht angemeldet'+(localStorage.getItem('apexfit_uid')?' (war eingeloggt)':'')+(window._authErr?' · '+window._authErr:''));
       }
     });
   }catch(e){
