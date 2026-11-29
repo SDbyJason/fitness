@@ -1033,11 +1033,16 @@ async function _aiCall(task,payload={},msg='KI denkt nach…'){
   if(!url){toast('Bitte zuerst die Worker-URL im Setup eintragen','err');showTab('einstellungen');throw new Error('no worker');}
   loading(true,msg);
   try{
-    const r=await fetch(url+'/api/ai',{method:'POST',headers:await fitAuthHeaders(),
-      body:JSON.stringify({task,...payload})});
+    const body=JSON.stringify({task,...payload});
+    let r=await fetch(url+'/api/ai',{method:'POST',headers:await fitAuthHeaders(),body});
+    if(r.status===401){ // Token abgelaufen/noch nicht da → frisch holen und 1× wiederholen, NICHT ausloggen
+      try{const u=firebase.auth().currentUser;if(u){await u.getIdToken(true);r=await fetch(url+'/api/ai',{method:'POST',headers:await fitAuthHeaders(),body});}}catch(e){}
+    }
     const d=await r.json();
     // KI ist Teil des Abos (oder über Evidence Pro) — statt Fehler das Abo-Fenster.
-    if(r.status===401){showGate(true);const e=new Error('not_signed_in');e.quiet=true;toast('Bitte kurz neu einloggen – deine Daten bleiben erhalten','err');throw e;}
+    if(r.status===401){const e=new Error('not_signed_in');e.quiet=true;
+      if(!(window.firebase&&firebase.auth().currentUser)){showGate(true);toast('Bitte kurz neu einloggen – deine Daten bleiben erhalten','err');}
+      else toast('KI gerade nicht erreichbar – bitte gleich nochmal versuchen','err');throw e;}
     if(r.status===402){ if(window.FitAccess) FitAccess.paywall(); const e=new Error('subscription_required'); e.quiet=true; throw e; }
     if(!d.ok) throw new Error(d.error||'KI-Fehler');
     return d.result;
