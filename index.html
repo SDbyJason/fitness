@@ -711,7 +711,7 @@ details.ck-fold[open]>summary{margin-bottom:14px}
       <button class="btn ghost" style="flex:1;justify-content:center" onclick="gateAuth('createUserWithEmailAndPassword')">Registrieren</button>
     </div>
     <p class="sub" id="gateStatus" style="margin-top:12px;text-align:center"></p>
-    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v51</p>
+    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v52</p>
     <!-- § 312k BGB: Kündigen ohne Login, von hier immer erreichbar -->
     <p class="sub" style="margin-top:6px;text-align:center"><a href="#kuendigen" onclick="FitAccess.cancelPage();return false" style="color:inherit;text-decoration:underline">Verträge hier kündigen</a></p>
   </div>
@@ -1822,10 +1822,10 @@ function openCoachChat(){
   <div id="ccLog" style="max-height:46vh;overflow-y:auto;padding:4px 2px;margin-bottom:10px"></div>
   <div class="row" id="ccPresets" style="margin-bottom:10px">${COACH_PRESETS.map((p,i)=>
     `<button class="chip" style="cursor:pointer;font-size:11.5px" onclick="sendCoachMsg(COACH_PRESETS[${i}].replace(/^\\S+\\s/,''))">${p}</button>`).join('')}</div>
-  <div class="row" style="flex-wrap:nowrap">
-    <input id="ccInput" placeholder="Frag deinen Coach…" style="flex:1" onkeydown="if(event.key==='Enter')sendCoachMsg()">
-    <button class="btn sm ghost" id="ccMic" onclick="toggleCoachRec()" title="Sprachnachricht">🎤</button>
-    <button class="btn sm" onclick="sendCoachMsg()">➤</button>
+  <div style="display:flex;gap:8px;align-items:center">
+    <input id="ccInput" type="text" dir="ltr" autocomplete="off" placeholder="Frag deinen Coach…" style="flex:1 1 auto;min-width:0;width:100%;height:46px;border-radius:14px;padding:0 14px;direction:ltr;text-align:left;unicode-bidi:plaintext" onkeydown="if(event.key==='Enter')sendCoachMsg()">
+    <button class="btn sm ghost" id="ccMic" style="flex:0 0 46px;width:46px;height:46px;padding:0;justify-content:center" onclick="toggleCoachRec()" title="Sprachnachricht">🎤</button>
+    <button class="btn sm" style="flex:0 0 56px;width:56px;height:46px;padding:0;justify-content:center" onclick="sendCoachMsg()">➤</button>
   </div>
   <div class="row" style="margin-top:8px;justify-content:flex-end">
     <button class="btn sm ghost" onclick="if(confirm('Gesamten Chat-Verlauf löschen?')){S.coachChatClearedAt=Date.now();S.coachChat=[];save();renderCoachLog();}">🗑️ Verlauf löschen</button>
@@ -2079,7 +2079,7 @@ function loadScript(src){return new Promise((res,rej)=>{
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 /* Auto-Update (28.11.2026): Die Android-App lädt beim Zurückholen nicht neu → neue Versionen kamen erst nach
    komplettem Schließen an. Jetzt: beim Öffnen/Zurückkehren Version prüfen und bei Bedarf still neu laden. */
-const APP_BUILD='apexfit-v51';
+const APP_BUILD='apexfit-v52';
 async function checkAppUpdate(){
   try{
     if(document.querySelector('#overlay.show'))return;             // nicht mitten in einem Dialog
@@ -3357,7 +3357,7 @@ const _showTab2=showTab;showTab=function(id){_showTab2(id);setTimeout(()=>window
 // Wer schon eingeloggt war, sieht beim Start NICHT das Login-Fenster, während Firebase noch lädt – nur bei echter Abmeldung
 if(localStorage.getItem('apexfit_uid'))showGate(false);
 setInterval(()=>{const el=$('#gateBuild');if(!el)return;const g=$('#authGate');if(!g||g.style.display==='none')return;
-  el.textContent='Build v51 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
+  el.textContent='Build v52 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
 initFirebase();
 renderWeekPlan();renderCharts();renderWater();updatePushStatus();updateFitbitStatus();updateHcStatus();
 </script>
