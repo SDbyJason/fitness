@@ -711,7 +711,7 @@ details.ck-fold[open]>summary{margin-bottom:14px}
       <button class="btn ghost" style="flex:1;justify-content:center" onclick="gateAuth('createUserWithEmailAndPassword')">Registrieren</button>
     </div>
     <p class="sub" id="gateStatus" style="margin-top:12px;text-align:center"></p>
-    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v52</p>
+    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v53</p>
     <!-- § 312k BGB: Kündigen ohne Login, von hier immer erreichbar -->
     <p class="sub" style="margin-top:6px;text-align:center"><a href="#kuendigen" onclick="FitAccess.cancelPage();return false" style="color:inherit;text-decoration:underline">Verträge hier kündigen</a></p>
   </div>
@@ -906,6 +906,7 @@ const localDay = (dt)=>{dt=dt||new Date();return dt.getFullYear()+'-'+String(dt.
 const daysAgo = (i)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-i);return localDay(d);};
 const todayStr = ()=>localDay();
 const fmt = (n,d=0)=>(+n||0).toFixed(d).replace('.',',');
+const stepTxt=x=>typeof x==='string'?x:(x&&typeof x==='object')?String(x.text??x.schritt??x.anweisung??x.beschreibung??x.instruction??x.step??x.description??Object.values(x).filter(v=>typeof v==='string').join(' – ')):String(x??'');
 const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function toast(msg,type=''){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;
@@ -1378,7 +1379,7 @@ function prefsContext(){S.prefs.vorliebe=$('#prefVorliebe')?.value||S.prefs.vorl
     nicht_wiederholen:(S.recentRecipeNames||[]).slice(-30),zufall:uid()+Date.now()};}
 // prüft Rezeptname + alle Zutaten gegen die No-Go-Liste (Teilstring, case-insensitive)
 function nogoHits(r){
-  const txt=[(r?.name||''),(r?.beschreibung||''),...(r?.zutaten||[]).map(z=>(z?.name||'')+' '+(z?.marke||'')),...(r?.zubereitung||[])].join(' | ');
+  const txt=[(r?.name||''),(r?.beschreibung||''),...(r?.zutaten||[]).map(z=>(z?.name||'')+' '+(z?.marke||'')),...(r?.zubereitung||[]).map(stepTxt)].join(' | ');
   return rfHit(txt);
 }
 function rememberNames(names){
@@ -1444,7 +1445,7 @@ async function howToFor(r){
   let txt=res.antwort||res.answer||res.text||'',obj=null;
   if(res.zubereitung)obj=res;else{try{obj=JSON.parse((txt.match(/\{[\s\S]*\}/)||[])[0]);}catch(e){}}
   if(obj&&Array.isArray(obj.zubereitung)&&obj.zubereitung.length){
-    r.zubereitung=obj.zubereitung.map(String);
+    r.zubereitung=obj.zubereitung.map(stepTxt);
     if(Array.isArray(obj.zutaten)&&obj.zutaten.length>=(r.zutaten||[]).length){
       const old={};(r.zutaten||[]).forEach(z=>old[rfNorm(z.name)]=z);
       r.zutaten=obj.zutaten.map(z=>({...(old[rfNorm(z.name)]||{}),...z}));}
@@ -1464,7 +1465,7 @@ function openPlanMeal(ref){
     <b style="font-size:14px">🛒 Zutaten${r.portionen?` <span class="sub" style="font-weight:400">(${r.portionen} Portion${r.portionen>1?'en':''})</span>`:''}</b>
     <div style="margin:6px 0 14px">${(r.zutaten||[]).map(z=>`<div style="font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)"><b>${amt(z)} ${esc(z.einheit||'')}</b> ${esc(z.name)}</div>`).join('')||'<p class="sub">Keine Zutaten angegeben.</p>'}</div>
     <b style="font-size:14px">👨‍🍳 So bereitest du es zu</b>
-    ${steps.length?`<ol class="rz-steps">${steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="sub">Noch keine Anleitung vorhanden.</p>'}
+    ${steps.length?`<ol class="rz-steps">${steps.map(x=>`<li>${esc(stepTxt(x))}</li>`).join('')}</ol>`:'<p class="sub">Noch keine Anleitung vorhanden.</p>'}
     ${(r.tipps||[]).length?`<div style="margin-top:10px">${r.tipps.map(t=>`<p style="margin:5px 0;font-size:13px;color:var(--mut)">💡 ${esc(t)}</p>`).join('')}</div>`:''}
     <div class="row" style="margin-top:16px;gap:8px">
       ${steps.length<4?`<button class="btn" onclick="planMealHowTo('${ref}')">📖 ${steps.length?'Ausführlicher':'Anleitung erstellen'}</button>`:''}
@@ -1489,11 +1490,11 @@ function recipeCard(r,idx,saved){
       <input type="number" min="1" value="${port}" style="width:70px;padding:6px"
         onchange="scaleRecipe(${idx},${saved},this.value)"></div>
     ${(r.zutaten||[]).map(z=>`<div style="font-size:13px;padding:3px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px">
-      <span>${(()=>{const q=(+z.menge||0)*f;return q?fmt(q,(q<10&&Math.abs(q-Math.round(q))>0.05)?1:0):'';})()} ${esc(z.einheit||'')} ${esc(z.name)}${z.marke?`<br><span class="sub" style="font-size:11px">🏷️ ${esc(z.marke)}</span>`:''}</span>
+      <span>${(()=>{const q=(+z.menge||0)*f;return q?fmt(q,(q<10&&Math.abs(q-Math.round(q))>0.05)?1:0):'';})()} ${esc(z.einheit||'')} ${esc(z.name)}${z.fehlt?' <b style="color:#c0392b;font-size:11px">🛒 fehlt</b>':''}${z.marke?`<br><span class="sub" style="font-size:11px">🏷️ ${esc(z.marke)}</span>`:''}</span>
       ${+z.preis_eur?`<b style="white-space:nowrap;color:var(--acc2)">${fmt(z.preis_eur*f,2)} €</b>`:''}</div>`).join('')}
     ${preis?`<div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;font-weight:800"><span>Gesamt</span><span style="color:var(--acc2)">≈ ${fmt(preis,2)} €</span></div>`:''}
     <details class="rz-prep" style="margin-top:12px" open><summary>👨‍🍳 So bereitest du es zu${(r.tipps||[]).length?' · Tipps':''}</summary>
-      ${(r.zubereitung||[]).length?`<ol class="rz-steps">${r.zubereitung.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}
+      ${(r.zubereitung||[]).length?`<ol class="rz-steps">${r.zubereitung.map(s=>`<li>${esc(stepTxt(s))}</li>`).join('')}</ol>`:''}
       ${(r.zubereitung||[]).length<4?`<button class="btn sm ghost" style="margin-top:10px" onclick="recipeHowTo(${idx},${saved})">${(r.zubereitung||[]).length?'📖 Ausführlichere Anleitung':'📖 Anleitung erstellen'}</button>`:''}
       ${(r.tipps||[]).length?`<div style="margin-top:10px;font-size:12.5px"><b style="color:var(--acc)">💡 Profi-Tipps</b>
         ${r.tipps.map(t=>`<p style="margin:5px 0;color:var(--mut)">• ${esc(t)}</p>`).join('')}</div>`:''}</details>
@@ -2079,7 +2080,7 @@ function loadScript(src){return new Promise((res,rej)=>{
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 /* Auto-Update (28.11.2026): Die Android-App lädt beim Zurückholen nicht neu → neue Versionen kamen erst nach
    komplettem Schließen an. Jetzt: beim Öffnen/Zurückkehren Version prüfen und bei Bedarf still neu laden. */
-const APP_BUILD='apexfit-v52';
+const APP_BUILD='apexfit-v53';
 async function checkAppUpdate(){
   try{
     if(document.querySelector('#overlay.show'))return;             // nicht mitten in einem Dialog
@@ -3120,16 +3121,26 @@ function fridgeScan(){const h=new Date().getHours(),def=h<11?'fruehstueck':h<16?
   modal(`<div class="mhead"><h3>🧊 Kühlschrank-Scan</h3><button class="x" onclick="closeModal()">✕</button></div>
     <p class="sub">Wofür suchst du ein Gericht?</p>
     <div class="grid g2" style="gap:10px">${Object.entries(FRIDGE_MEALS).map(([k,v])=>`<button class="btn ${k===def?'':'ghost'}" style="padding:16px;justify-content:center" onclick="closeModal();fridgeScanMeal('${k}')">${v[0]} ${v[1]}</button>`).join('')}</div>`);}
+// Prüft Kühlschrank-Rezepte: Hauptzutaten ohne Foto-Nachweis werden als „fehlt“ markiert
+const FRIDGE_BASICS=/salz|pfeffer|paprikapulver|gewürz|kräuter|petersilie|schnittlauch|öl|essig|brühe|tomatenmark|wasser|chili|curry|zimt|muskat|knoblauchpulver/i;
+function fridgeCheck(r){const seen=((r.beschreibung||'').match(/Kühlschrank:([^.·]*)/i)||[])[1]||'';const seenL=seen.toLowerCase();
+  r.zubereitung=(r.zubereitung||[]).map(stepTxt);
+  r.zutaten=(r.zutaten||[]).map(z=>{const n=(z?.name||'').toLowerCase(),w=n.split(/[\s(,]+/).filter(x=>x.length>3);
+    const ok=z?.im_bild===true||FRIDGE_BASICS.test(n)||w.some(x=>seenL.includes(x.slice(0,5)));
+    return ok?z:{...z,fehlt:true};});
+  const miss=r.zutaten.filter(z=>z.fehlt).map(z=>z.name);
+  if(miss.length)r.tipps=[`🛒 Nicht auf dem Foto erkannt: ${miss.join(', ')} – einkaufen oder weglassen.`,...(r.tipps||[])];
+  return r;}
 function fridgeScanMeal(meal){const M=FRIDGE_MEALS[meal]||FRIDGE_MEALS.mittag;const i=document.createElement('input');i.type='file';i.accept='image/*';i.capture='environment';
   i.onchange=async()=>{if(!i.files[0])return;const b64=await fileToB64(i.files[0],1400);const r=cpRest();
     const ctx=prefsContext();const mk=Math.round(Math.min(Math.max(250,r.kcal),Math.max(250,dayGoal(todayStr())*M[2]*1.3)));
-    ctx.hinweis=`MAHLZEIT: ${M[1]} – die Rezepte müssen typisch für ${M[1]} sein (${meal==='fruehstueck'?'z. B. Eier, Haferflocken, Brot, Quark, Obst – keine warmen Hauptgerichte':meal==='snack'?'klein, schnell, ohne Kochen':'richtige Mahlzeit, satt machend'}), je Portion etwa ${mk} kcal. Das angehängte Foto zeigt meinen KÜHLSCHRANK bzw. Vorrat. Erkenne die sichtbaren Lebensmittel und erzeuge 3 Rezepte, die HAUPTSÄCHLICH daraus bestehen. Ergänze nur Basis-Vorrat, den fast jeder hat (Nudeln, Reis, Kartoffeln, Eier, Haferflocken, Mehl, Milch, Öl, Butter, Zwiebeln, Knoblauch, Salz, Pfeffer, Paprikapulver, Brühe, Tomatenmark, Dosentomaten). Schreibe in "beschreibung" zuerst "Aus deinem Kühlschrank: …" mit den erkannten Zutaten. Jedes Rezept (1 Portion) höchstens ${Math.max(350,r.kcal)} kcal, viel Protein und Volumen.`;
+    ctx.hinweis=`MAHLZEIT: ${M[1]} – die Rezepte müssen typisch für ${M[1]} sein (${meal==='fruehstueck'?'z. B. Eier, Haferflocken, Brot, Quark, Obst – keine warmen Hauptgerichte':meal==='snack'?'klein, schnell, ohne Kochen':'richtige Mahlzeit, satt machend'}), je Portion etwa ${mk} kcal. Das angehängte Foto zeigt meinen KÜHLSCHRANK bzw. Vorrat. Erkenne NUR Lebensmittel, die auf dem Foto eindeutig sichtbar sind – nichts raten, nichts dazudichten (unklare Packungen weglassen). Erzeuge 3 Rezepte, deren Hauptzutaten (Protein, Sättigungsbeilage, Gemüse) AUSSCHLIESSLICH aus diesen erkannten Lebensmitteln stammen. Ohne Foto-Nachweis erlaubt sind nur Gewürze und Kleinkram: Salz, Pfeffer, Paprikapulver, Kräuter, Öl, Essig, Brühe, Tomatenmark (je höchstens 15 g/ml). KEIN Fleisch, Fisch, Reis, Nudeln, Brot oder Gemüse erfinden, das nicht im Bild ist – lieber ein einfacheres Rezept. Setze bei jeder Zutat das Feld "im_bild": true, wenn sie auf dem Foto zu sehen ist, sonst false. Schreibe in "beschreibung" zuerst "Aus deinem Kühlschrank: …" mit GENAU den erkannten Zutaten, die das Rezept nutzt. zubereitung ist ein Array aus reinen Text-Strings (keine Objekte). Jedes Rezept (1 Portion) höchstens ${Math.max(350,r.kcal)} kcal, viel Protein und Volumen.`;
     if(redFlags().length)ctx.hinweis+=` WICHTIG: Auch wenn auf dem Foto folgende Lebensmittel zu sehen sind, verwende sie NICHT – der Nutzer isst sie nie: ${redFlags().join(', ')}. Baue die Rezepte nur aus den übrigen Lebensmitteln.`;
     try{let res=await aiCall('recipes',{context:ctx,imageBase64:b64,mimeType:'image/jpeg'},'Kühlschrank wird analysiert…');
       const bad=[...new Set((res.rezepte||[]).flatMap(nogoHits))];
       if(bad.length){ctx.hinweis+=' Dein letzter Versuch enthielt verbotene Zutaten: '+bad.join(', ')+'. Diese garantiert NICHT verwenden.';
         res=await aiCall('recipes',{context:ctx,imageBase64:b64,mimeType:'image/jpeg'},'Red Flags entfernt – neuer Versuch…');}
-      window._genRecipes=(res.rezepte||[]).filter(x=>!nogoHits(x).length);rememberNames(window._genRecipes.map(x=>x.name));
+      window._genRecipes=(res.rezepte||[]).filter(x=>!nogoHits(x).length).map(fridgeCheck);rememberNames(window._genRecipes.map(x=>x.name));
       showTab('rezepte');renderRecipes();toast(`🧊 ${window._genRecipes.length} ${M[1]}-Ideen aus deinem Kühlschrank`);
       $('#recipeBoxTitle')?.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}};i.click();}
 // 2) „Ich hab Bock auf …“ – gesunde Snacks aus Haushaltszutaten
@@ -3357,7 +3368,7 @@ const _showTab2=showTab;showTab=function(id){_showTab2(id);setTimeout(()=>window
 // Wer schon eingeloggt war, sieht beim Start NICHT das Login-Fenster, während Firebase noch lädt – nur bei echter Abmeldung
 if(localStorage.getItem('apexfit_uid'))showGate(false);
 setInterval(()=>{const el=$('#gateBuild');if(!el)return;const g=$('#authGate');if(!g||g.style.display==='none')return;
-  el.textContent='Build v52 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
+  el.textContent='Build v53 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
 initFirebase();
 renderWeekPlan();renderCharts();renderWater();updatePushStatus();updateFitbitStatus();updateHcStatus();
 </script>
