@@ -711,7 +711,7 @@ details.ck-fold[open]>summary{margin-bottom:14px}
       <button class="btn ghost" style="flex:1;justify-content:center" onclick="gateAuth('createUserWithEmailAndPassword')">Registrieren</button>
     </div>
     <p class="sub" id="gateStatus" style="margin-top:12px;text-align:center"></p>
-    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v55</p>
+    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v56</p>
     <!-- § 312k BGB: Kündigen ohne Login, von hier immer erreichbar -->
     <p class="sub" style="margin-top:6px;text-align:center"><a href="#kuendigen" onclick="FitAccess.cancelPage();return false" style="color:inherit;text-decoration:underline">Verträge hier kündigen</a></p>
   </div>
@@ -1040,13 +1040,17 @@ async function _aiCall(task,payload={},msg='KI denkt nach…'){
     if(r.status===401){ // Token abgelaufen/noch nicht da → frisch holen und 1× wiederholen, NICHT ausloggen
       try{const u=firebase.auth().currentUser;if(u){await u.getIdToken(true);r=await fetch(url+'/api/ai',{method:'POST',headers:await fitAuthHeaders(),body});}}catch(e){}
     }
-    const d=await r.json();
+    let d=await r.json().catch(()=>({ok:false,error:'HTTP '+r.status}));
+    // Gemini überlastet (503/429/„overloaded“) → bis zu 2× automatisch neu versuchen (01.12.2026)
+    for(let a=1;a<=2&&!d.ok&&r.status!==401&&r.status!==402&&/503|429|overload|unavailable|high demand|RESOURCE_EXHAUSTED/i.test(String(d.error||'')+' '+r.status);a++){
+      loading(true,`KI ist gerade ausgelastet – neuer Versuch ${a}/2…`);await new Promise(x=>setTimeout(x,2500*a));
+      r=await fetch(url+'/api/ai',{method:'POST',headers:await fitAuthHeaders(),body});d=await r.json().catch(()=>({ok:false,error:'HTTP '+r.status}));}
     // KI ist Teil des Abos (oder über Evidence Pro) — statt Fehler das Abo-Fenster.
     if(r.status===401){const e=new Error('not_signed_in');e.quiet=true;
       if(!(window.firebase&&firebase.auth().currentUser)){showGate(true,'KI-Anfrage 401 ohne Nutzer');toast('Bitte kurz neu einloggen – deine Daten bleiben erhalten','err');}
       else toast('KI gerade nicht erreichbar – bitte gleich nochmal versuchen','err');throw e;}
     if(r.status===402){ if(window.FitAccess) FitAccess.paywall(); const e=new Error('subscription_required'); e.quiet=true; throw e; }
-    if(!d.ok) throw new Error(d.error||'KI-Fehler');
+    if(!d.ok) throw new Error(/503|overload|unavailable|high demand/i.test(String(d.error))?'Die KI ist gerade überlastet – bitte in einer Minute nochmal probieren':(d.error||'KI-Fehler'));
     return d.result;
   }catch(e){if(!e.quiet)toast('KI-Fehler: '+e.message,'err');throw e;}
   finally{loading(false);}
@@ -1490,7 +1494,7 @@ function recipeCard(r,idx,saved){
       <input type="number" min="1" value="${port}" style="width:70px;padding:6px"
         onchange="scaleRecipe(${idx},${saved},this.value)"></div>
     ${r._fridge?`<button class="btn sm ghost" style="margin:0 0 6px" onclick="fridgeWhere(${idx},${saved},-1)">🧊 Im Kühlschrank zeigen</button>`:''}${(r.zutaten||[]).map((z,zi)=>`<div style="font-size:13px;padding:3px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px">
-      <span>${(()=>{const q=(+z.menge||0)*f;return q?fmt(q,(q<10&&Math.abs(q-Math.round(q))>0.05)?1:0):'';})()} ${esc(z.einheit||'')} ${r._fridge&&!z.fehlt?`<a style="color:var(--acc);text-decoration:underline dotted;cursor:pointer" onclick="fridgeWhere(${idx},${saved},${zi})">📍 ${esc(z.name)}</a>`:esc(z.name)}${z.fehlt?' <b style="color:#c0392b;font-size:11px">🛒 fehlt</b>':''}${z.marke?`<br><span class="sub" style="font-size:11px">🏷️ ${esc(z.marke)}</span>`:''}</span>
+      <span>${(()=>{const q=(+z.menge||0)*f;return q?fmt(q,(q<10&&Math.abs(q-Math.round(q))>0.05)?1:0):'';})()} ${esc(z.einheit||'')} ${r._fridge&&!z.fehlt?`<a style="color:var(--acc);text-decoration:underline dotted;cursor:pointer" onclick="fridgeWhere(${idx},${saved},${zi})">📍 ${esc(z.name)}</a>`:esc(z.name)}${z.fehlt?' <b style="color:#c0392b;font-size:11px">🛒 einkaufen</b>':''}${z.marke?`<br><span class="sub" style="font-size:11px">🏷️ ${esc(z.marke)}</span>`:''}</span>
       ${+z.preis_eur?`<b style="white-space:nowrap;color:var(--acc2)">${fmt(z.preis_eur*f,2)} €</b>`:''}</div>`).join('')}
     ${preis?`<div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;font-weight:800"><span>Gesamt</span><span style="color:var(--acc2)">≈ ${fmt(preis,2)} €</span></div>`:''}
     <details class="rz-prep" style="margin-top:12px" open><summary>👨‍🍳 So bereitest du es zu${(r.tipps||[]).length?' · Tipps':''}</summary>
@@ -2080,7 +2084,7 @@ function loadScript(src){return new Promise((res,rej)=>{
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 /* Auto-Update (28.11.2026): Die Android-App lädt beim Zurückholen nicht neu → neue Versionen kamen erst nach
    komplettem Schließen an. Jetzt: beim Öffnen/Zurückkehren Version prüfen und bei Bedarf still neu laden. */
-const APP_BUILD='apexfit-v55';
+const APP_BUILD='apexfit-v56';
 async function checkAppUpdate(){
   try{
     if(document.querySelector('#overlay.show'))return;             // nicht mitten in einem Dialog
@@ -3126,10 +3130,12 @@ const FRIDGE_BASICS=/salz|pfeffer|paprikapulver|gewürz|kräuter|petersilie|schn
 function fridgeCheck(r){const seen=((r.beschreibung||'').match(/Kühlschrank:([^.·]*)/i)||[])[1]||'';const seenL=seen.toLowerCase();
   r.zubereitung=(r.zubereitung||[]).map(stepTxt);
   r.zutaten=(r.zutaten||[]).map(z=>{const n=(z?.name||'').toLowerCase(),w=n.split(/[\s(,]+/).filter(x=>x.length>3);
-    const ok=z?.im_bild===true||FRIDGE_BASICS.test(n)||w.some(x=>seenL.includes(x.slice(0,5)));
+    const ok=z?.einkaufen!==true&&(z?.im_bild===true||FRIDGE_BASICS.test(n)||w.some(x=>seenL.includes(x.slice(0,5))));
     return ok?z:{...z,fehlt:true};});
   const miss=r.zutaten.filter(z=>z.fehlt).map(z=>z.name);
-  if(miss.length)r.tipps=[`🛒 Nicht auf dem Foto erkannt: ${miss.join(', ')} – einkaufen oder weglassen.`,...(r.tipps||[])];
+  if(miss.length)r.tipps=[`🛒 Dafür noch einkaufen: ${miss.join(', ')}`,...(r.tipps||[])];
+  if(r.zu_wenig)r.tipps=['🧊 In deinem Kühlschrank ist gerade zu wenig für eine richtige Mahlzeit – mit den 🛒-Zutaten wird ein vollwertiges Gericht draus.',...(r.tipps||[])];
+  const amb=(r.zutaten||[]).filter(z=>z.ort&&!FRIDGE_ZONES[z.ort]&&z.ort!=='vorrat');amb.forEach(z=>{const t=(z.ort+' '+(z.ort_text||'')).toLowerCase();z.ort=/tür|tuer|door/.test(t)?(/unten/.test(t)?'tuer_unten':/oben/.test(t)?'tuer_oben':'tuer_mitte'):/gemüse|gemuese|crisper/.test(t)?'gemuesefach':/schubl/.test(t)?'schublade':/gefrier|freez/.test(t)?'gefrierfach':/unten/.test(t)?'unten':/oben/.test(t)?'oben':'mitte';});
   return r;}
 // Kühlschrank-Ansicht: Wo liegt die Zutat? (01.12.2026)
 const FRIDGE_ZONES={oben:[14,24,186,74,'Oberes Fach'],mitte:[14,102,186,74,'Mittleres Fach'],unten:[14,180,186,66,'Unteres Fach'],
@@ -3159,7 +3165,7 @@ function fridgeWhere(idx,saved,zi){const r=(saved?S.recipes:window._genRecipes||
 function fridgeScanMeal(meal){const M=FRIDGE_MEALS[meal]||FRIDGE_MEALS.mittag;const i=document.createElement('input');i.type='file';i.accept='image/*';i.capture='environment';
   i.onchange=async()=>{if(!i.files[0])return;const b64=await fileToB64(i.files[0],1400);const r=cpRest();
     const ctx=prefsContext();const mk=Math.round(Math.min(Math.max(250,r.kcal),Math.max(250,dayGoal(todayStr())*M[2]*1.3)));
-    ctx.hinweis=`MAHLZEIT: ${M[1]} – die Rezepte müssen typisch für ${M[1]} sein (${meal==='fruehstueck'?'z. B. Eier, Haferflocken, Brot, Quark, Obst – keine warmen Hauptgerichte':meal==='snack'?'klein, schnell, ohne Kochen':'richtige Mahlzeit, satt machend'}), je Portion etwa ${mk} kcal. Das angehängte Foto zeigt meinen KÜHLSCHRANK bzw. Vorrat. Erkenne NUR Lebensmittel, die auf dem Foto eindeutig sichtbar sind – nichts raten, nichts dazudichten (unklare Packungen weglassen). Erzeuge 3 Rezepte, deren Hauptzutaten (Protein, Sättigungsbeilage, Gemüse) AUSSCHLIESSLICH aus diesen erkannten Lebensmitteln stammen. Ohne Foto-Nachweis erlaubt sind nur Gewürze und Kleinkram: Salz, Pfeffer, Paprikapulver, Kräuter, Öl, Essig, Brühe, Tomatenmark (je höchstens 15 g/ml). KEIN Fleisch, Fisch, Reis, Nudeln, Brot oder Gemüse erfinden, das nicht im Bild ist – lieber ein einfacheres Rezept. Setze bei jeder Zutat das Feld "im_bild": true, wenn sie auf dem Foto zu sehen ist, sonst false. Schreibe in "beschreibung" zuerst "Aus deinem Kühlschrank: …" mit GENAU den erkannten Zutaten, die das Rezept nutzt. zubereitung ist ein Array aus reinen Text-Strings (keine Objekte). Gib bei JEDER Zutat mit im_bild=true zusätzlich an, WO sie im Kühlschrank liegt: "ort" = genau einer von oben, mitte, unten, gemuesefach, schublade, gefrierfach, tuer_oben, tuer_mitte, tuer_unten, vorrat (Hauptraum von oben nach unten: Fächer, Gemüsefach, weitere Schublade; tuer_* = Fächer in der Tür), "ort_text" = kurze Beschreibung, wie man es findet (z. B. "Tür unten, blaue Packung neben dem Ketchup"), und "box" = [x, y, breite, höhe] in Prozent des Fotos (0–100), wo die Zutat im Bild ist. Jedes Rezept (1 Portion) höchstens ${Math.max(350,r.kcal)} kcal, viel Protein und Volumen.`;
+    ctx.hinweis=`MAHLZEIT: ${M[1]} – die Rezepte müssen typisch für ${M[1]} sein (${meal==='fruehstueck'?'z. B. Eier, Haferflocken, Brot, Quark, Obst – keine warmen Hauptgerichte':meal==='snack'?'klein, schnell, ohne Kochen':'richtige Mahlzeit, satt machend'}), je Portion etwa ${mk} kcal. Das angehängte Foto zeigt meinen KÜHLSCHRANK bzw. Vorrat. Erkenne NUR Lebensmittel, die auf dem Foto eindeutig sichtbar sind (Form, Farbe oder lesbares Etikett) – nichts raten, nichts dazudichten, unklare Packungen und Getränke ohne Nährwert ignorieren. Baue daraus 3 ECHTE, normale Gerichte, die ein Mensch wirklich so essen würde (z. B. Rührei mit Tomaten, Ofenkartoffeln mit Quark, Nudeln mit Tomatensoße) – KEINE Notlösungen wie Öl im Shake, Butter oder Ketchup als Hauptzutat, Saft als Mahlzeit, Soßen pur, Zitrone in Brühe. Realistische Mengen pro Portion: Butter/Öl höchstens 15 g, Soßen/Ketchup/Mayo höchstens 30 g, Saft höchstens 250 ml, Käse höchstens 80 g. Getränke und Soßen sind nur Beilage, nie die Basis. Ohne Foto-Nachweis erlaubt sind nur Gewürze und Kleinkram: Salz, Pfeffer, Paprikapulver, Kräuter, Öl, Essig, Brühe, Tomatenmark (je höchstens 15 g/ml). Reicht der Kühlschrank NICHT für ein vernünftiges Gericht, dann ergänze pro Rezept höchstens 2 günstige Zutaten zum Einkaufen (z. B. Nudeln, Brot, Haferflocken, Eier, Hähnchen) und setze bei diesen "im_bild": false und "einkaufen": true – erfinde sie NIE als vorhanden. Ist praktisch nichts Essbares im Bild, setze bei jedem Rezept "zu_wenig": true. Setze bei jeder Zutat "im_bild": true nur, wenn du sie im Foto konkret zeigen könntest, sonst false. Schreibe in "beschreibung" zuerst "Aus deinem Kühlschrank: …" mit GENAU den erkannten Zutaten, die das Rezept nutzt. zubereitung ist ein Array aus reinen Text-Strings (keine Objekte). Gib bei JEDER Zutat mit im_bild=true zusätzlich an, WO sie liegt: "ort" = genau einer von oben, mitte, unten, gemuesefach, schublade, gefrierfach, tuer_oben, tuer_mitte, tuer_unten (Hauptraum: die Glas-/Gitterfächer von oben nach unten in drei Drittel aufgeteilt; gemuesefach = durchsichtige Box ganz unten im Kühlteil; schublade = weitere Schublade darunter; tuer_* = Fächer in der Tür, nach Höhe gedrittelt), "ort_text" = kurz, wie man es findet (z. B. "Tür unten, blaue Packung neben dem Ketchup"), und "box" = [x, y, breite, höhe] in PROZENT des Fotos (0–100), wo die Zutat im Bild ist. Jedes Rezept (1 Portion) höchstens ${Math.max(350,r.kcal)} kcal, viel Protein und Volumen.`;
     if(redFlags().length)ctx.hinweis+=` WICHTIG: Auch wenn auf dem Foto folgende Lebensmittel zu sehen sind, verwende sie NICHT – der Nutzer isst sie nie: ${redFlags().join(', ')}. Baue die Rezepte nur aus den übrigen Lebensmitteln.`;
     try{let res=await aiCall('recipes',{context:ctx,imageBase64:b64,mimeType:'image/jpeg'},'Kühlschrank wird analysiert…');
       const bad=[...new Set((res.rezepte||[]).flatMap(nogoHits))];
@@ -3393,7 +3399,7 @@ const _showTab2=showTab;showTab=function(id){_showTab2(id);setTimeout(()=>window
 // Wer schon eingeloggt war, sieht beim Start NICHT das Login-Fenster, während Firebase noch lädt – nur bei echter Abmeldung
 if(localStorage.getItem('apexfit_uid'))showGate(false);
 setInterval(()=>{const el=$('#gateBuild');if(!el)return;const g=$('#authGate');if(!g||g.style.display==='none')return;
-  el.textContent='Build v55 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
+  el.textContent='Build v56 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
 initFirebase();
 renderWeekPlan();renderCharts();renderWater();updatePushStatus();updateFitbitStatus();updateHcStatus();
 </script>
