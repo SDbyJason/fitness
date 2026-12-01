@@ -711,7 +711,7 @@ details.ck-fold[open]>summary{margin-bottom:14px}
       <button class="btn ghost" style="flex:1;justify-content:center" onclick="gateAuth('createUserWithEmailAndPassword')">Registrieren</button>
     </div>
     <p class="sub" id="gateStatus" style="margin-top:12px;text-align:center"></p>
-    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v54</p>
+    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v55</p>
     <!-- § 312k BGB: Kündigen ohne Login, von hier immer erreichbar -->
     <p class="sub" style="margin-top:6px;text-align:center"><a href="#kuendigen" onclick="FitAccess.cancelPage();return false" style="color:inherit;text-decoration:underline">Verträge hier kündigen</a></p>
   </div>
@@ -2080,7 +2080,7 @@ function loadScript(src){return new Promise((res,rej)=>{
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 /* Auto-Update (28.11.2026): Die Android-App lädt beim Zurückholen nicht neu → neue Versionen kamen erst nach
    komplettem Schließen an. Jetzt: beim Öffnen/Zurückkehren Version prüfen und bei Bedarf still neu laden. */
-const APP_BUILD='apexfit-v54';
+const APP_BUILD='apexfit-v55';
 async function checkAppUpdate(){
   try{
     if(document.querySelector('#overlay.show'))return;             // nicht mitten in einem Dialog
@@ -3148,7 +3148,7 @@ function fridgeSVG(items){const hit={};items.forEach(z=>{if(FRIDGE_ZONES[z.ort])
 function fridgeWhere(idx,saved,zi){const r=(saved?S.recipes:window._genRecipes||[])[idx];if(!r)return;
   const all=(r.zutaten||[]).filter(z=>!z.fehlt&&(z.ort||z.ort_text));const one=zi>=0?(r.zutaten||[])[zi]:null;
   const items=one?[one]:all,photo=saved?null:window._fridgePhoto;
-  const boxes=items.filter(z=>Array.isArray(z.box)&&z.box.length===4).map(z=>{const[x,y,w,h]=z.box.map(Number);
+  const boxes=items.filter(z=>Array.isArray(z.box)&&z.box.length===4&&+z.box[2]>0&&+z.box[3]>0).map(z=>{let b=z.box.map(Number);if(b.some(v=>v>100))b=b.map(v=>v/10); /* Gemini liefert oft 0–1000 statt Prozent */ const[x,y,w,h]=b;
     return `<div style="position:absolute;left:${x}%;top:${y}%;width:${w}%;height:${h}%;border:3px solid var(--acc);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,${one?.45:0})"><span style="position:absolute;top:-22px;left:0;background:var(--acc);color:#fff;font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;white-space:nowrap">${esc(z.name)}</span></div>`;}).join('');
   const info=one?(one.ort==='vorrat'?'Liegt nicht im Kühlschrank, sondern im Vorrat.':one.ort_text||FRIDGE_ZONES[one.ort]?.[4]||'Die KI hat keinen genauen Ort angegeben.'):'';
   modal(`<div class="mhead"><h3>📍 ${one?esc(one.name):'Deine Zutaten im Kühlschrank'}</h3><button class="x" onclick="closeModal()">✕</button></div>
@@ -3393,7 +3393,7 @@ const _showTab2=showTab;showTab=function(id){_showTab2(id);setTimeout(()=>window
 // Wer schon eingeloggt war, sieht beim Start NICHT das Login-Fenster, während Firebase noch lädt – nur bei echter Abmeldung
 if(localStorage.getItem('apexfit_uid'))showGate(false);
 setInterval(()=>{const el=$('#gateBuild');if(!el)return;const g=$('#authGate');if(!g||g.style.display==='none')return;
-  el.textContent='Build v54 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
+  el.textContent='Build v55 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
 initFirebase();
 renderWeekPlan();renderCharts();renderWater();updatePushStatus();updateFitbitStatus();updateHcStatus();
 </script>
