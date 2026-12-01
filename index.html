@@ -711,7 +711,7 @@ details.ck-fold[open]>summary{margin-bottom:14px}
       <button class="btn ghost" style="flex:1;justify-content:center" onclick="gateAuth('createUserWithEmailAndPassword')">Registrieren</button>
     </div>
     <p class="sub" id="gateStatus" style="margin-top:12px;text-align:center"></p>
-    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v58</p>
+    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v59</p>
     <!-- § 312k BGB: Kündigen ohne Login, von hier immer erreichbar -->
     <p class="sub" style="margin-top:6px;text-align:center"><a href="#kuendigen" onclick="FitAccess.cancelPage();return false" style="color:inherit;text-decoration:underline">Verträge hier kündigen</a></p>
   </div>
@@ -906,7 +906,11 @@ const localDay = (dt)=>{dt=dt||new Date();return dt.getFullYear()+'-'+String(dt.
 const daysAgo = (i)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-i);return localDay(d);};
 const todayStr = ()=>localDay();
 const fmt = (n,d=0)=>(+n||0).toFixed(d).replace('.',',');
-const stepTxt=x=>typeof x==='string'?x:(x&&typeof x==='object')?String(x.text??x.schritt??x.anweisung??x.beschreibung??x.instruction??x.step??x.description??Object.values(x).filter(v=>typeof v==='string').join(' – ')):String(x??'');
+const stepRaw=x=>typeof x==='string'?x:(x&&typeof x==='object')?String(x.text??x.schritt??x.anweisung??x.beschreibung??x.instruction??x.step??x.description??Object.values(x).filter(v=>typeof v==='string'&&v.length>3).sort((a,b)=>b.length-a.length)[0]??''):String(x??'');
+// Nummern wie „1.“, „Schritt 2:“ entfernen – die Liste nummeriert selbst (01.12.2026)
+const stepTxt=x=>stepRaw(x).replace(/^\s*(\*\*)?\s*((schritt|step)\s*\d+\s*[.):\-–]?|\d+\s*[.):\-–](?!\d))\s*(\*\*)?\s*[:\-–]?\s*/i,'').trim();
+// doppelte Schritte entfernen (gleicher oder fast gleicher Text)
+const cleanSteps=list=>{const seen=new Set();return (list||[]).map(stepTxt).filter(t=>{const k=t.toLowerCase().replace(/[^a-zäöüß0-9]/g,'').slice(0,60);if(!k||seen.has(k))return false;seen.add(k);return true;});};
 const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function toast(msg,type=''){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;
@@ -1469,7 +1473,7 @@ function openPlanMeal(ref){
     <b style="font-size:14px">🛒 Zutaten${r.portionen?` <span class="sub" style="font-weight:400">(${r.portionen} Portion${r.portionen>1?'en':''})</span>`:''}</b>
     <div style="margin:6px 0 14px">${(r.zutaten||[]).map(z=>`<div style="font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)"><b>${amt(z)} ${esc(z.einheit||'')}</b> ${esc(z.name)}</div>`).join('')||'<p class="sub">Keine Zutaten angegeben.</p>'}</div>
     <b style="font-size:14px">👨‍🍳 So bereitest du es zu</b>
-    ${steps.length?`<ol class="rz-steps">${steps.map(x=>`<li>${esc(stepTxt(x))}</li>`).join('')}</ol>`:'<p class="sub">Noch keine Anleitung vorhanden.</p>'}
+    ${steps.length?`<ol class="rz-steps">${cleanSteps(steps).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="sub">Noch keine Anleitung vorhanden.</p>'}
     ${(r.tipps||[]).length?`<div style="margin-top:10px">${r.tipps.map(t=>`<p style="margin:5px 0;font-size:13px;color:var(--mut)">💡 ${esc(t)}</p>`).join('')}</div>`:''}
     <div class="row" style="margin-top:16px;gap:8px">
       ${steps.length<4?`<button class="btn" onclick="planMealHowTo('${ref}')">📖 ${steps.length?'Ausführlicher':'Anleitung erstellen'}</button>`:''}
@@ -1498,7 +1502,7 @@ function recipeCard(r,idx,saved){
       ${+z.preis_eur?`<b style="white-space:nowrap;color:var(--acc2)">${fmt(z.preis_eur*f,2)} €</b>`:''}</div>`).join('')}
     ${preis?`<div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;font-weight:800"><span>Gesamt</span><span style="color:var(--acc2)">≈ ${fmt(preis,2)} €</span></div>`:''}
     <details class="rz-prep" style="margin-top:12px" open><summary>👨‍🍳 So bereitest du es zu${(r.tipps||[]).length?' · Tipps':''}</summary>
-      ${(r.zubereitung||[]).length?`<ol class="rz-steps">${r.zubereitung.map(s=>`<li>${esc(stepTxt(s))}</li>`).join('')}</ol>`:''}
+      ${(r.zubereitung||[]).length?`<ol class="rz-steps">${cleanSteps(r.zubereitung).map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}
       ${(r.zubereitung||[]).length<4?`<button class="btn sm ghost" style="margin-top:10px" onclick="recipeHowTo(${idx},${saved})">${(r.zubereitung||[]).length?'📖 Ausführlichere Anleitung':'📖 Anleitung erstellen'}</button>`:''}
       ${(r.tipps||[]).length?`<div style="margin-top:10px;font-size:12.5px"><b style="color:var(--acc)">💡 Profi-Tipps</b>
         ${r.tipps.map(t=>`<p style="margin:5px 0;color:var(--mut)">• ${esc(t)}</p>`).join('')}</div>`:''}</details>
@@ -2084,7 +2088,7 @@ function loadScript(src){return new Promise((res,rej)=>{
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 /* Auto-Update (28.11.2026): Die Android-App lädt beim Zurückholen nicht neu → neue Versionen kamen erst nach
    komplettem Schließen an. Jetzt: beim Öffnen/Zurückkehren Version prüfen und bei Bedarf still neu laden. */
-const APP_BUILD='apexfit-v58';
+const APP_BUILD='apexfit-v59';
 async function checkAppUpdate(){
   try{
     if(document.querySelector('#overlay.show'))return;             // nicht mitten in einem Dialog
@@ -3412,7 +3416,7 @@ const _showTab2=showTab;showTab=function(id){_showTab2(id);setTimeout(()=>window
 // Wer schon eingeloggt war, sieht beim Start NICHT das Login-Fenster, während Firebase noch lädt – nur bei echter Abmeldung
 if(localStorage.getItem('apexfit_uid'))showGate(false);
 setInterval(()=>{const el=$('#gateBuild');if(!el)return;const g=$('#authGate');if(!g||g.style.display==='none')return;
-  el.textContent='Build v58 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
+  el.textContent='Build v59 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
 initFirebase();
 renderWeekPlan();renderCharts();renderWater();updatePushStatus();updateFitbitStatus();updateHcStatus();
 </script>
