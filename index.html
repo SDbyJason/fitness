@@ -711,7 +711,7 @@ details.ck-fold[open]>summary{margin-bottom:14px}
       <button class="btn ghost" style="flex:1;justify-content:center" onclick="gateAuth('createUserWithEmailAndPassword')">Registrieren</button>
     </div>
     <p class="sub" id="gateStatus" style="margin-top:12px;text-align:center"></p>
-    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v56</p>
+    <p id="gateBuild" style="font-size:11px;color:var(--mut);text-align:center;margin-top:6px">Build v57</p>
     <!-- § 312k BGB: Kündigen ohne Login, von hier immer erreichbar -->
     <p class="sub" style="margin-top:6px;text-align:center"><a href="#kuendigen" onclick="FitAccess.cancelPage();return false" style="color:inherit;text-decoration:underline">Verträge hier kündigen</a></p>
   </div>
@@ -2084,7 +2084,7 @@ function loadScript(src){return new Promise((res,rej)=>{
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 /* Auto-Update (28.11.2026): Die Android-App lädt beim Zurückholen nicht neu → neue Versionen kamen erst nach
    komplettem Schließen an. Jetzt: beim Öffnen/Zurückkehren Version prüfen und bei Bedarf still neu laden. */
-const APP_BUILD='apexfit-v56';
+const APP_BUILD='apexfit-v57';
 async function checkAppUpdate(){
   try{
     if(document.querySelector('#overlay.show'))return;             // nicht mitten in einem Dialog
@@ -3127,10 +3127,20 @@ function fridgeScan(){const h=new Date().getHours(),def=h<11?'fruehstueck':h<16?
     <div class="grid g2" style="gap:10px">${Object.entries(FRIDGE_MEALS).map(([k,v])=>`<button class="btn ${k===def?'':'ghost'}" style="padding:16px;justify-content:center" onclick="closeModal();fridgeScanMeal('${k}')">${v[0]} ${v[1]}</button>`).join('')}</div>`);}
 // Prüft Kühlschrank-Rezepte: Hauptzutaten ohne Foto-Nachweis werden als „fehlt“ markiert
 const FRIDGE_BASICS=/salz|pfeffer|paprikapulver|gewürz|kräuter|petersilie|schnittlauch|öl|essig|brühe|tomatenmark|wasser|chili|curry|zimt|muskat|knoblauchpulver/i;
+function fridgeBox(z){ // → [x,y,w,h] in Prozent
+  const g=Array.isArray(z?.box_2d)&&z.box_2d.length===4?z.box_2d.map(Number):null;
+  if(g&&g.every(v=>v>=0&&v<=1000)&&g[2]>g[0]&&g[3]>g[1])return [g[1]/10,g[0]/10,(g[3]-g[1])/10,(g[2]-g[0])/10];
+  let b=Array.isArray(z?.box)&&z.box.length===4?z.box.map(Number):null;if(!b||b.some(v=>!isFinite(v)))return null;
+  if(b.some(v=>v>100))b=b.map(v=>v/10);
+  if(b[0]+b[2]>100.5||b[1]+b[3]>100.5){if(b[2]>b[0]&&b[3]>b[1])b=[b[0],b[1],b[2]-b[0],b[3]-b[1]];else return null;}
+  return b[2]>0.5&&b[3]>0.5?b:null;}
+function fridgeRank(list){const shop=r=>(r.zutaten||[]).filter(z=>z.fehlt).length;
+  const ok=list.filter(r=>r.zu_wenig||shop(r)<=2);return (ok.length?ok:list).sort((a,b)=>shop(a)-shop(b));}
 function fridgeCheck(r){const seen=((r.beschreibung||'').match(/Kühlschrank:([^.·]*)/i)||[])[1]||'';const seenL=seen.toLowerCase();
   r.zubereitung=(r.zubereitung||[]).map(stepTxt);
   r.zutaten=(r.zutaten||[]).map(z=>{const n=(z?.name||'').toLowerCase(),w=n.split(/[\s(,]+/).filter(x=>x.length>3);
-    const ok=z?.einkaufen!==true&&(z?.im_bild===true||FRIDGE_BASICS.test(n)||w.some(x=>seenL.includes(x.slice(0,5))));
+    const ok=FRIDGE_BASICS.test(n)||(z?.einkaufen!==true&&(z?.im_bild===true||w.some(x=>seenL.includes(x.slice(0,5)))));
+    const bb=fridgeBox(z);z={...z,box:bb};
     return ok?z:{...z,fehlt:true};});
   const miss=r.zutaten.filter(z=>z.fehlt).map(z=>z.name);
   if(miss.length)r.tipps=[`🛒 Dafür noch einkaufen: ${miss.join(', ')}`,...(r.tipps||[])];
@@ -3154,7 +3164,7 @@ function fridgeSVG(items){const hit={};items.forEach(z=>{if(FRIDGE_ZONES[z.ort])
 function fridgeWhere(idx,saved,zi){const r=(saved?S.recipes:window._genRecipes||[])[idx];if(!r)return;
   const all=(r.zutaten||[]).filter(z=>!z.fehlt&&(z.ort||z.ort_text));const one=zi>=0?(r.zutaten||[])[zi]:null;
   const items=one?[one]:all,photo=saved?null:window._fridgePhoto;
-  const boxes=items.filter(z=>Array.isArray(z.box)&&z.box.length===4&&+z.box[2]>0&&+z.box[3]>0).map(z=>{let b=z.box.map(Number);if(b.some(v=>v>100))b=b.map(v=>v/10); /* Gemini liefert oft 0–1000 statt Prozent */ const[x,y,w,h]=b;
+  const boxes=items.map(z=>[z,fridgeBox(z)]).filter(([,b])=>b).map(([z,b])=>{const[x,y,w,h]=b;
     return `<div style="position:absolute;left:${x}%;top:${y}%;width:${w}%;height:${h}%;border:3px solid var(--acc);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,${one?.45:0})"><span style="position:absolute;top:-22px;left:0;background:var(--acc);color:#fff;font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;white-space:nowrap">${esc(z.name)}</span></div>`;}).join('');
   const info=one?(one.ort==='vorrat'?'Liegt nicht im Kühlschrank, sondern im Vorrat.':one.ort_text||FRIDGE_ZONES[one.ort]?.[4]||'Die KI hat keinen genauen Ort angegeben.'):'';
   modal(`<div class="mhead"><h3>📍 ${one?esc(one.name):'Deine Zutaten im Kühlschrank'}</h3><button class="x" onclick="closeModal()">✕</button></div>
@@ -3165,13 +3175,13 @@ function fridgeWhere(idx,saved,zi){const r=(saved?S.recipes:window._genRecipes||
 function fridgeScanMeal(meal){const M=FRIDGE_MEALS[meal]||FRIDGE_MEALS.mittag;const i=document.createElement('input');i.type='file';i.accept='image/*';i.capture='environment';
   i.onchange=async()=>{if(!i.files[0])return;const b64=await fileToB64(i.files[0],1400);const r=cpRest();
     const ctx=prefsContext();const mk=Math.round(Math.min(Math.max(250,r.kcal),Math.max(250,dayGoal(todayStr())*M[2]*1.3)));
-    ctx.hinweis=`MAHLZEIT: ${M[1]} – die Rezepte müssen typisch für ${M[1]} sein (${meal==='fruehstueck'?'z. B. Eier, Haferflocken, Brot, Quark, Obst – keine warmen Hauptgerichte':meal==='snack'?'klein, schnell, ohne Kochen':'richtige Mahlzeit, satt machend'}), je Portion etwa ${mk} kcal. Das angehängte Foto zeigt meinen KÜHLSCHRANK bzw. Vorrat. Erkenne NUR Lebensmittel, die auf dem Foto eindeutig sichtbar sind (Form, Farbe oder lesbares Etikett) – nichts raten, nichts dazudichten, unklare Packungen und Getränke ohne Nährwert ignorieren. Baue daraus 3 ECHTE, normale Gerichte, die ein Mensch wirklich so essen würde (z. B. Rührei mit Tomaten, Ofenkartoffeln mit Quark, Nudeln mit Tomatensoße) – KEINE Notlösungen wie Öl im Shake, Butter oder Ketchup als Hauptzutat, Saft als Mahlzeit, Soßen pur, Zitrone in Brühe. Realistische Mengen pro Portion: Butter/Öl höchstens 15 g, Soßen/Ketchup/Mayo höchstens 30 g, Saft höchstens 250 ml, Käse höchstens 80 g. Getränke und Soßen sind nur Beilage, nie die Basis. Ohne Foto-Nachweis erlaubt sind nur Gewürze und Kleinkram: Salz, Pfeffer, Paprikapulver, Kräuter, Öl, Essig, Brühe, Tomatenmark (je höchstens 15 g/ml). Reicht der Kühlschrank NICHT für ein vernünftiges Gericht, dann ergänze pro Rezept höchstens 2 günstige Zutaten zum Einkaufen (z. B. Nudeln, Brot, Haferflocken, Eier, Hähnchen) und setze bei diesen "im_bild": false und "einkaufen": true – erfinde sie NIE als vorhanden. Ist praktisch nichts Essbares im Bild, setze bei jedem Rezept "zu_wenig": true. Setze bei jeder Zutat "im_bild": true nur, wenn du sie im Foto konkret zeigen könntest, sonst false. Schreibe in "beschreibung" zuerst "Aus deinem Kühlschrank: …" mit GENAU den erkannten Zutaten, die das Rezept nutzt. zubereitung ist ein Array aus reinen Text-Strings (keine Objekte). Gib bei JEDER Zutat mit im_bild=true zusätzlich an, WO sie liegt: "ort" = genau einer von oben, mitte, unten, gemuesefach, schublade, gefrierfach, tuer_oben, tuer_mitte, tuer_unten (Hauptraum: die Glas-/Gitterfächer von oben nach unten in drei Drittel aufgeteilt; gemuesefach = durchsichtige Box ganz unten im Kühlteil; schublade = weitere Schublade darunter; tuer_* = Fächer in der Tür, nach Höhe gedrittelt), "ort_text" = kurz, wie man es findet (z. B. "Tür unten, blaue Packung neben dem Ketchup"), und "box" = [x, y, breite, höhe] in PROZENT des Fotos (0–100), wo die Zutat im Bild ist. Jedes Rezept (1 Portion) höchstens ${Math.max(350,r.kcal)} kcal, viel Protein und Volumen.`;
+    ctx.hinweis=`MAHLZEIT: ${M[1]} – die Rezepte müssen typisch für ${M[1]} sein (${meal==='fruehstueck'?'z. B. Eier, Haferflocken, Brot, Quark, Obst – keine warmen Hauptgerichte':meal==='snack'?'klein, schnell, ohne Kochen':'richtige Mahlzeit, satt machend'}), je Portion etwa ${mk} kcal. Das angehängte Foto zeigt meinen KÜHLSCHRANK bzw. Vorrat. Erkenne NUR Lebensmittel, die auf dem Foto eindeutig sichtbar sind (Form, Farbe oder lesbares Etikett) – nichts raten, nichts dazudichten, unklare Packungen und Getränke ohne Nährwert ignorieren. Baue daraus 3 ECHTE, normale Gerichte, die ein Mensch wirklich so essen würde (z. B. Rührei mit Tomaten, Ofenkartoffeln mit Quark, Nudeln mit Tomatensoße) – KEINE Notlösungen wie Öl im Shake, Butter oder Ketchup als Hauptzutat, Saft als Mahlzeit, Soßen pur, Zitrone in Brühe. Realistische Mengen pro Portion: Butter/Öl höchstens 15 g, Soßen/Ketchup/Mayo höchstens 30 g, Saft höchstens 250 ml, Käse höchstens 80 g. Getränke und Soßen sind nur Beilage, nie die Basis. Ohne Foto-Nachweis erlaubt sind nur Gewürze und Kleinkram: Salz, Pfeffer, Paprikapulver, Kräuter, Öl, Essig, Brühe, Tomatenmark (je höchstens 15 g/ml). Reicht der Kühlschrank NICHT für ein vernünftiges Gericht, dann ergänze pro Rezept höchstens 2 günstige Zutaten zum Einkaufen (z. B. Nudeln, Brot, Haferflocken, Eier, Hähnchen) und setze bei diesen "im_bild": false und "einkaufen": true – erfinde sie NIE als vorhanden. Ist praktisch nichts Essbares im Bild, setze bei jedem Rezept "zu_wenig": true. Setze bei jeder Zutat "im_bild": true nur, wenn du sie im Foto konkret zeigen könntest, sonst false. Schreibe in "beschreibung" zuerst "Aus deinem Kühlschrank: …" mit GENAU den erkannten Zutaten, die das Rezept nutzt. zubereitung ist ein Array aus reinen Text-Strings (keine Objekte). Gib bei JEDER Zutat mit im_bild=true zusätzlich an, WO sie liegt: "ort" = genau einer von oben, mitte, unten, gemuesefach, schublade, gefrierfach, tuer_oben, tuer_mitte, tuer_unten (Hauptraum: die Glas-/Gitterfächer von oben nach unten in drei Drittel aufgeteilt; gemuesefach = durchsichtige Box ganz unten im Kühlteil; schublade = weitere Schublade darunter; tuer_* = Fächer in der Tür, nach Höhe gedrittelt), "ort_text" = kurz, wie man es findet (z. B. "Tür unten, blaue Packung neben dem Ketchup"), und "box_2d" = [ymin, xmin, ymax, xmax] normiert auf 0–1000 (wie bei Objekterkennung üblich), eng um genau diese eine Zutat. Pro Rezept höchstens 2 Einkaufs-Zutaten; Rezepte, die fast nur aus Einkäufen bestehen, sind verboten. Jedes Rezept (1 Portion) höchstens ${Math.max(350,r.kcal)} kcal, viel Protein und Volumen.`;
     if(redFlags().length)ctx.hinweis+=` WICHTIG: Auch wenn auf dem Foto folgende Lebensmittel zu sehen sind, verwende sie NICHT – der Nutzer isst sie nie: ${redFlags().join(', ')}. Baue die Rezepte nur aus den übrigen Lebensmitteln.`;
     try{let res=await aiCall('recipes',{context:ctx,imageBase64:b64,mimeType:'image/jpeg'},'Kühlschrank wird analysiert…');
       const bad=[...new Set((res.rezepte||[]).flatMap(nogoHits))];
       if(bad.length){ctx.hinweis+=' Dein letzter Versuch enthielt verbotene Zutaten: '+bad.join(', ')+'. Diese garantiert NICHT verwenden.';
         res=await aiCall('recipes',{context:ctx,imageBase64:b64,mimeType:'image/jpeg'},'Red Flags entfernt – neuer Versuch…');}
-      window._fridgePhoto='data:image/jpeg;base64,'+b64;window._genRecipes=(res.rezepte||[]).filter(x=>!nogoHits(x).length).map(fridgeCheck).map(x=>({...x,_fridge:true}));rememberNames(window._genRecipes.map(x=>x.name));
+      window._fridgePhoto='data:image/jpeg;base64,'+b64;window._genRecipes=(res.rezepte||[]).filter(x=>!nogoHits(x).length).map(fridgeCheck).map(x=>({...x,_fridge:true}));window._genRecipes=fridgeRank(window._genRecipes);rememberNames(window._genRecipes.map(x=>x.name));
       showTab('rezepte');renderRecipes();toast(`🧊 ${window._genRecipes.length} ${M[1]}-Ideen aus deinem Kühlschrank`);
       $('#recipeBoxTitle')?.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}};i.click();}
 // 2) „Ich hab Bock auf …“ – gesunde Snacks aus Haushaltszutaten
@@ -3399,7 +3409,7 @@ const _showTab2=showTab;showTab=function(id){_showTab2(id);setTimeout(()=>window
 // Wer schon eingeloggt war, sieht beim Start NICHT das Login-Fenster, während Firebase noch lädt – nur bei echter Abmeldung
 if(localStorage.getItem('apexfit_uid'))showGate(false);
 setInterval(()=>{const el=$('#gateBuild');if(!el)return;const g=$('#authGate');if(!g||g.style.display==='none')return;
-  el.textContent='Build v56 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
+  el.textContent='Build v57 · Firebase: '+(window.firebase?(window._authReady?(fbUser?'angemeldet':'abgemeldet'):'lädt…'):'nicht geladen')+' · UID gespeichert: '+(localStorage.getItem('apexfit_uid')?'ja':'nein')+(window._authErr?' · '+window._authErr:'')+(window.EvidenceHealth?' · App':' · Browser');},1000);
 initFirebase();
 renderWeekPlan();renderCharts();renderWater();updatePushStatus();updateFitbitStatus();updateHcStatus();
 </script>
